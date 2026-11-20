@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import re
 import sys
 import winreg
 from ctypes import wintypes
@@ -24,7 +25,7 @@ class Foreground:
 
 
 RUNTIMES = {"python.exe", "pythonw.exe", "py.exe", "pyw.exe", "java.exe", "javaw.exe", "node.exe"}
-_GENERIC_STEMS = {"__main__", "main", "run", "app", "start", "index", "launcher", "cli", "tray",
+_GENERIC_STEMS = {"__main__", "main", "app", "start", "index", "launcher", "cli", "tray",
                   "worker", "gui", "ui", "server", "backend", "service", "daemon", "script", "src"}
 _PY_OPTS_WITH_ARG = {"-X", "-W", "-Q"}
 
@@ -184,29 +185,71 @@ def effective_idle_seconds() -> float:
 
 _names: dict[str, str] = {}
 
+# Descriptions that name a runtime/framework rather than the app -> use the exe name instead.
+_GENERIC_DESCRIPTIONS = {"bun", "electron", "python", "node.js javascript runtime", "node.js",
+                         "java(tm) platform se binary", "openjdk platform binary", "nw.js", "cef"}
+_WINDOWS_PRODUCT = "microsoft windows operating system"
+
+
+def _version_strings(path: str) -> tuple[str, str]:
+    """(FileDescription, ProductName) from the exe's version resource; ("", "") if none."""
+    try:
+        import win32api
+
+        lang, cp = win32api.GetFileVersionInfo(path, r"\VarFileInfo\Translation")[0]
+        out = []
+        for key in ("FileDescription", "ProductName"):
+            try:
+                v = win32api.GetFileVersionInfo(path, rf"\StringFileInfo\{lang:04x}{cp:04x}\{key}")
+            except Exception:
+                v = ""
+            out.append((v or "").strip())
+        return out[0], out[1]
+    except Exception:
+        return "", ""
+
+
+def clean_name(description: str, product: str, exe: str) -> str:
+    """Pick a short, human app name (D7 + owner feedback 2026-11-21):
+    'T3 Code (Nightly)' -> 'T3 Code'; 'qBittorrent - A Bittorrent Client' -> 'qBittorrent';
+    'MPC-HC (x64)' -> 'MPC-HC'; 'PowerToys.Runner' + product 'PowerToys' -> 'PowerToys';
+    'Bun' (opencode.exe) -> 'Opencode'; '' -> product, else the exe stem."""
+    def tidy(v: str) -> str:
+        v = v.replace("®", "").replace("™", "").replace("(R)", "").replace("(TM)", "")
+        v = re.split(r"\s+[-–—|:]\s+", v, maxsplit=1)[0]
+        while True:
+            t = re.sub(r"\s*[\(\[][^\)\]]*[\)\]]\s*$", "", v).strip()
+            if t == v:
+                break
+            v = t
+        return " ".join(v.split())
+
+    stem = os.path.splitext(exe)[0]
+    stem_name = stem[:1].upper() + stem[1:]
+    desc, prod = tidy(description), tidy(product)
+    if prod.lower().replace(" ", "") == _WINDOWS_PRODUCT.replace(" ", ""):
+        prod = ""
+    for cand in (desc, prod):
+        if not cand or cand.lower() in _GENERIC_DESCRIPTIONS:
+            continue
+        if "." in cand and " " not in cand:      # 'PowerToys.Runner', 'Jellyfin.Server'
+            if prod and prod != cand and prod.lower() not in _GENERIC_DESCRIPTIONS:
+                return prod
+            cand = cand.replace(".", " ")
+        if len(cand) <= 32:
+            return cand
+    return tidy(stem_name) or stem_name
+
 
 def friendly_name(exe: str, path: str) -> str:
-    """'Visual Studio Code' for Code.exe; falls back to the exe stem ('notepad'). Cached.
+    """Short app name for an exe (see clean_name). Cached per exe.
     A 'script:<Name>' path (runtimes, see get_foreground) returns <Name>."""
     if path.startswith("script:"):
         return path[7:]
     if exe in _names:
         return _names[exe]
-    name = ""
-    if path:
-        try:
-            import win32api
-
-            langs = win32api.GetFileVersionInfo(path, r"\VarFileInfo\Translation")
-            if langs:
-                lang, cp = langs[0]
-                key = rf"\StringFileInfo\{lang:04x}{cp:04x}\FileDescription"
-                name = (win32api.GetFileVersionInfo(path, key) or "").strip()
-        except Exception:
-            name = ""
-    if not name or len(name) > 40:
-        name = os.path.splitext(exe)[0]
-        name = name[:1].upper() + name[1:]
+    desc, prod = _version_strings(path) if path else ("", "")
+    name = clean_name(desc, prod, exe)
     _names[exe] = name
     return name
 
@@ -220,7 +263,7 @@ def _launch_command() -> str:
     if getattr(sys, "frozen", False):
         return f'"{sys.executable}" --minimized'
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return f'"{pyw}" "{os.path.join(root, "run.pyw")}" --minimized'
+    return f'"{pyw}" "{os.path.join(root, "Screentime.pyw")}" --minimized'
 
 
 def get_autostart() -> bool:

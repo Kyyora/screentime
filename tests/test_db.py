@@ -162,3 +162,10 @@ def test_file_persists(tmp_path):
         ]
     finally:
         reopened.close()
+
+
+def test_app_path(store):
+    assert store.app_path("Code") is None
+    store.set_app_path("Code", "C:/a.exe")
+    store.set_app_path("Code", "C:/b.exe")
+    assert store.app_path("Code") == "C:/b.exe"

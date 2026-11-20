@@ -52,6 +52,7 @@ class Tracker:
         self._last_flush = clock()
         self._thread: threading.Thread | None = None
         self._stop_event = threading.Event()
+        self._paths_saved: set[str] = set()   # app names whose exe path was stored this run
 
         self.reload_settings()
 
@@ -132,6 +133,10 @@ class Tracker:
                             ):
                                 excluded_site = True
                         if not excluded_site:
+                            if name not in self._paths_saved:
+                                self._paths_saved.add(name)
+                                if fg.path and not fg.path.startswith("script:"):
+                                    self._store.set_app_path(name, fg.path)
                             day = self._today()
                             with self._lock:
                                 app_key = (day, "app", name)

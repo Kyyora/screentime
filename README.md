@@ -6,7 +6,7 @@ browsers (Chrome, Edge, Firefox, Brave, Opera, Vivaldi), which websites you spen
 ## Run
 
     pip install -r requirements.txt
-    python -m screentime          # or double-click run.pyw (no console window)
+    python -m screentime          # or double-click Screentime.pyw (no console window)
 
 Closing the window keeps it running in the tray; use the tray icon's **Quit** to stop.
 Settings has *Start with Windows*, *Pause tracking*, the idle timeout, and exclusions.

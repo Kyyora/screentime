@@ -14,12 +14,16 @@ class FakeStore:
         self.settings = {}
         self.exclusion_values = {"app": [], "site": []}
         self.added = []
+        self.app_paths = {}
 
     def get_setting(self, key, default=None):
         return self.settings.get(key, default)
 
     def set_setting(self, key, value):
         self.settings[key] = value
+
+    def set_app_path(self, name, path):
+        self.app_paths[name] = path
 
     def exclusions(self, kind):
         return list(self.exclusion_values[kind])
@@ -296,3 +300,18 @@ def test_thread_start_stop(monkeypatch):
         row[0] == TODAY and row[1] == "app" and row[2] == "Code" and row[3] > 0
         for row in rows
     )
+
+
+def test_app_path_saved_once_and_not_for_scripts():
+    store = FakeStore()
+    clock = FakeClock(0.0)
+    fg = [Foreground(hwnd=1, exe="code.exe", path="C:/x/Code.exe", title="t")]
+    t = Tracker(store, lambda: fg[0], lambda: 0.0, lambda h, e: None,
+                lambda exe, path: path[7:] if path.startswith("script:") else "Code",
+                clock=clock, today=lambda: "2026-11-20")
+    for i in range(3):
+        clock.value = float(i); t.tick()
+    assert store.app_paths == {"Code": "C:/x/Code.exe"}
+    fg[0] = Foreground(hwnd=2, exe="python.exe", path="script:Tool", title="t")
+    clock.value = 3.0; t.tick()
+    assert "Tool" not in store.app_paths

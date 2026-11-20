@@ -7,6 +7,7 @@ Schema (create if missing, in __init__):
     exclusions(kind TEXT, value TEXT, PRIMARY KEY(kind, value))
         kind = 'app' or 'site'; value stored lower-case and stripped
     settings(key TEXT PRIMARY KEY, value TEXT)
+    apps(name TEXT PRIMARY KEY, path TEXT)      -- exe path per app name, for icons
 """
 from __future__ import annotations
 
@@ -45,6 +46,9 @@ class Store:
             self._conn.execute(
                 "CREATE TABLE IF NOT EXISTS settings ("
                 "key TEXT PRIMARY KEY, value TEXT)"
+            )
+            self._conn.execute(
+                "CREATE TABLE IF NOT EXISTS apps (name TEXT PRIMARY KEY, path TEXT)"
             )
             self._conn.commit()
 
@@ -154,3 +158,15 @@ class Store:
                 (key, value),
             )
             self._conn.commit()
+
+    # ---- app paths (icons) -------------------------------------------------
+    def set_app_path(self, name: str, path: str) -> None:
+        """Remember the exe path for an app name (insert or replace)."""
+        with self._lock:
+            self._conn.execute("INSERT OR REPLACE INTO apps (name, path) VALUES (?, ?)", (name, path))
+            self._conn.commit()
+
+    def app_path(self, name: str) -> str | None:
+        with self._lock:
+            row = self._conn.execute("SELECT path FROM apps WHERE name = ?", (name,)).fetchone()
+        return row[0] if row else None

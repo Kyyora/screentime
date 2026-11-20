@@ -1,7 +1,7 @@
-customtkinter>=5.2
 psutil>=5.9
 pywin32>=306
 uiautomation>=2.0
 pystray>=0.19
 Pillow>=10
 pycaw>=20240316
+pywebview>=6.0
