@@ -315,3 +315,23 @@ def test_app_path_saved_once_and_not_for_scripts():
     fg[0] = Foreground(hwnd=2, exe="python.exe", path="script:Tool", title="t")
     clock.value = 3.0; t.tick()
     assert "Tool" not in store.app_paths
+
+
+def test_settings_reloaded_periodically_including_pause():
+    store = FakeStore()
+    clock = FakeClock(0.0)
+    t = Tracker(store, lambda: Foreground(hwnd=1, exe="code.exe", path="", title="t"),
+                lambda: 0.0, lambda h, e: None, lambda exe, path: "Code",
+                clock=clock, today=lambda: "2026-11-20")
+    clock.value = 0.0; t.tick()
+    store.settings["paused"] = "1"            # written by the window process
+    for i in range(1, 12):
+        clock.value = float(i); t.tick()
+    assert t.paused is True
+    before = t.pending("app", "2026-11-20").get("Code", 0.0) + sum(
+        r[3] for call in store.added for r in call if r[2] == "Code")
+    for i in range(12, 15):
+        clock.value = float(i); t.tick()
+    after = t.pending("app", "2026-11-20").get("Code", 0.0) + sum(
+        r[3] for call in store.added for r in call if r[2] == "Code")
+    assert after == before

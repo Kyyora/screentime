@@ -1,9 +1,41 @@
-<!doctype html><html><body style="background:#000;color:#fff;font:13px Segoe UI">
-<pre id=o>loading</pre><img id=i width=40>
-<script>
-window.addEventListener('pywebviewready', async () => {
-  const d = await pywebview.api.day(); const w = await pywebview.api.week(7);
-  document.getElementById('o').textContent = location.hash + '\n' + JSON.stringify({total:d.total, apps:d.apps.slice(0,3), week:w.days.map(x=>x.letter+Math.round(x.seconds/60))}, null, 1);
-  document.getElementById('i').src = await pywebview.api.icon('Google Chrome');
-});
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screen Time</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header id="chrome">
+  <div class="title-row">
+    <h1>Screen Time</h1>
+    <button id="gear" class="round-btn" type="button" aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </div>
+  <div class="segmented" id="segmented" data-view="day" role="tablist" aria-label="Range">
+    <span class="seg-thumb" aria-hidden="true"></span>
+    <button type="button" role="tab" data-seg="day" aria-selected="true">Day</button>
+    <button type="button" role="tab" data-seg="week" aria-selected="false">Week</button>
+  </div>
+</header>
+
+<main id="view"></main>
+
+<section id="settings" class="settings" aria-hidden="true" aria-label="Settings">
+  <div class="settings-nav">
+    <button id="back" class="back-btn" type="button">
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      <span>Screen Time</span>
+    </button>
+    <div class="settings-title">Settings</div>
+    <span aria-hidden="true"></span>
+  </div>
+  <div id="settings-body" class="settings-body"></div>
+</section>
+
+<div id="menu" class="menu" hidden></div>
+</body>
+</html>

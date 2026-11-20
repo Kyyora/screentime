@@ -15,7 +15,8 @@ from .winapi import Foreground
 
 POLL_SECONDS = 1.0
 MAX_GAP_SECONDS = 5.0      # a gap bigger than this between ticks (sleep, hang) is not counted
-FLUSH_SECONDS = 30.0       # buffered seconds are written to the Store this often
+FLUSH_SECONDS = 10.0       # buffer is written to the Store, and settings re-read, this often
+                           # (the window runs in its own process and reads the database)
 DEFAULT_IDLE_SECONDS = 30   # setting key "idle_seconds" (D8)
 
 
@@ -78,6 +79,10 @@ class Tracker:
         }
         idle = self._store.get_setting("idle_seconds", str(DEFAULT_IDLE_SECONDS))
         self._idle_seconds = int(idle if idle is not None else DEFAULT_IDLE_SECONDS)
+        paused = self._store.get_setting("paused")
+        if paused is not None:            # setting "paused" = "1"/"0", written by window or tray
+            self.paused = paused == "1"
+
 
     def tick(self) -> None:
         """One poll. Rules, in order:
@@ -150,7 +155,9 @@ class Tracker:
                             self.current_site = domain
 
             if now - self._last_flush >= FLUSH_SECONDS:
+                self._last_flush = now
                 self.flush()
+                self.reload_settings()   # picks up changes made in the window process
         except Exception:
             self.current_app = None
             self.current_site = None

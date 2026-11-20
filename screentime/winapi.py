@@ -103,6 +103,14 @@ def get_foreground() -> Foreground | None:
     try:
         proc = psutil.Process(pid.value)
         exe = proc.name().lower()
+        if exe == "applicationframehost.exe":       # Store/UWP apps: the real app is a child window
+            real = _uwp_child_pid(hwnd, pid.value)
+            if not real:
+                return None
+            proc = psutil.Process(real)
+            exe = proc.name().lower()
+        if exe in SHELL_OVERLAYS:
+            return None
         try:
             path = proc.exe()
         except Exception:
@@ -124,6 +132,29 @@ def get_foreground() -> Foreground | None:
     buf = ctypes.create_unicode_buffer(n + 1)
     _user32.GetWindowTextW(hwnd, buf, n + 1)
     return Foreground(int(hwnd), exe, path, buf.value)
+
+
+# Start menu, search, lock screen, task switcher, notification panels: not "using an app".
+SHELL_OVERLAYS = {"startmenuexperiencehost.exe", "shellexperiencehost.exe", "searchapp.exe",
+                  "searchhost.exe", "searchui.exe", "lockapp.exe", "textinputhost.exe"}
+
+_EnumProc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+
+def _uwp_child_pid(hwnd: int, host_pid: int) -> int:
+    """PID of the first child window of an ApplicationFrameHost frame owned by another process."""
+    found = [0]
+
+    def cb(child, _):
+        p = wintypes.DWORD()
+        _user32.GetWindowThreadProcessId(child, ctypes.byref(p))
+        if p.value and p.value != host_pid:
+            found[0] = p.value
+            return False
+        return True
+
+    _user32.EnumChildWindows(hwnd, _EnumProc(cb), 0)
+    return found[0]
 
 
 class _LASTINPUTINFO(ctypes.Structure):

@@ -79,7 +79,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--page", default="today", choices=["today", "week", "settings"])
     ap.add_argument("--empty", action="store_true")
-    ap.add_argument("--light", action="store_true", help="force light theme (adds ?theme=light)")
+    ap.add_argument("--light", action="store_true", help="force light theme (sets data-theme=light after load)")
     ap.add_argument("--shot")
     a = ap.parse_args()
 
@@ -92,11 +92,13 @@ def main() -> None:
     api = Api(store, FakeTracker(), r"C:\Users\Demo\AppData\Local\Screentime\screentime.db",
               today=lambda: today.isoformat(), icon_for=lambda p: icon_data_url(p, icon_dir),
               get_autostart=lambda: flag["on"], set_autostart=lambda v: flag.update(on=v))
-    q = "?theme=light" if a.light else ""
     url = os.path.join(ROOT, "web", "index.html").replace("\\", "/")
-    win = webview.create_window(TITLE, url=f"file:///{url}{q}#{a.page}", js_api=api,
+    win = webview.create_window(TITLE, url=f"file:///{url}#{a.page}", js_api=api,
                                 width=400, height=740, min_size=(360, 560),
                                 background_color="#000000")
+
+    if a.light:  # a ?query does not survive file:// URLs in WebView2, so set the theme after load
+        win.events.loaded += lambda: win.evaluate_js("document.documentElement.dataset.theme='light'")
 
     def shoot():
         time.sleep(3.0)
