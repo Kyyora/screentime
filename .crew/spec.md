@@ -1,0 +1,14 @@
+# Screentime — spec
+
+A small Windows tray app that records how long each app is in the foreground, and for
+browsers (Chrome, Edge, Firefox, Brave, Opera, Vivaldi) also which website. Apps and sites
+can be excluded. Compact dark GUI: a day view (apps / websites), history chart, settings.
+Python 3.14 + customtkinter + SQLite + uiautomation + pystray. Data in %LOCALAPPDATA%\Screentime.
+
+## Decisions
+D1 (2026-11-21): Python + customtkinter (already installed), not .NET. Reason: fastest to a working, small app.
+D2 (2026-11-21): Site = domain without "www." read from the address bar via UI Automation. Reason: titles do not carry domains; no extension to install.
+D3 (2026-11-21): Excluded site time counts nowhere (not in the browser total either). Excluded = not tracked.
+D4 (2026-11-21): Idle (no input for 5 min by default) is not counted. Gaps over 5 s between polls (sleep) not counted.
+D5 (2026-11-21): Closing the window hides to tray; Quit is in the tray menu. Optional "Start with Windows" (HKCU Run).
+D6 (2026-11-21): Apps keyed by friendly name (exe FileDescription, fallback exe stem). App exclusions match name or exe, case-insensitive.
