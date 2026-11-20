@@ -16,7 +16,7 @@ from .winapi import Foreground
 POLL_SECONDS = 1.0
 MAX_GAP_SECONDS = 5.0      # a gap bigger than this between ticks (sleep, hang) is not counted
 FLUSH_SECONDS = 30.0       # buffered seconds are written to the Store this often
-DEFAULT_IDLE_SECONDS = 300  # setting key "idle_seconds"
+DEFAULT_IDLE_SECONDS = 30   # setting key "idle_seconds" (D8)
 
 
 class Tracker:
@@ -64,7 +64,7 @@ class Tracker:
 
     def reload_settings(self) -> None:
         """Re-read exclusions ('app' and 'site' sets, lower-case) and idle_seconds
-        (int(store.get_setting('idle_seconds', '300'))) from the store."""
+        (int(store.get_setting('idle_seconds', str(DEFAULT_IDLE_SECONDS)))) from the store."""
         self._app_exclusions = {
             value.strip().lower()
             for value in self._store.exclusions("app")

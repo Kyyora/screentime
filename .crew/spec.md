@@ -9,6 +9,8 @@ Python 3.14 + customtkinter + SQLite + uiautomation + pystray. Data in %LOCALAPP
 D1 (2026-11-21): Python + customtkinter (already installed), not .NET. Reason: fastest to a working, small app.
 D2 (2026-11-21): Site = domain without "www." read from the address bar via UI Automation. Reason: titles do not carry domains; no extension to install.
 D3 (2026-11-21): Excluded site time counts nowhere (not in the browser total either). Excluded = not tracked.
-D4 (2026-11-21): Idle (no input for 5 min by default) is not counted. Gaps over 5 s between polls (sleep) not counted.
+D4 (2026-11-21): Idle (no input for 5 min by default) is not counted. Gaps over 5 s between polls (sleep) not counted. [replaced by D8]
 D5 (2026-11-21): Closing the window hides to tray; Quit is in the tray menu. Optional "Start with Windows" (HKCU Run).
-D6 (2026-11-21): Apps keyed by friendly name (exe FileDescription, fallback exe stem). App exclusions match name or exe, case-insensitive.
+D6 (2026-11-21): Apps keyed by friendly name (exe FileDescription, fallback exe stem). App exclusions match name or exe, case-insensitive. [replaced by D7]
+D7 (2026-11-21): Hybrid naming. Normal apps: exe FileDescription. Script runtimes (python/pythonw/py, java/javaw, node): named after the script/module/jar from the command line (polarchivous.py -> "Polarchivous"). Reason: owner's Python apps showed as "Python"; titles alone would split mpv/browsers per file/page.
+D8 (2026-11-21): Idle after 30 s without input (default; Settings offers 30 s-10 min), except while the foreground app's exe has an active audio session (video/music keeps counting). Gaps over 5 s between polls still not counted. Reason: owner wants "in use" = recently interacted.
