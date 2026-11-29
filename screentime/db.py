@@ -19,8 +19,9 @@ KINDS = ("app", "site")
 
 
 def default_db_path() -> str:
-    """%LOCALAPPDATA%\\Screentime\\screentime.db; creates the folder."""
-    base = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Screentime")
+    """<data dir>\\screentime.db (see paths.py); creates the folder."""
+    from .paths import DATA_DIR
+    base = DATA_DIR
     os.makedirs(base, exist_ok=True)
     return os.path.join(base, "screentime.db")
 

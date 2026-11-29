@@ -8,9 +8,11 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from typing import Callable
 
+from . import paths, updater
 from .browser import domain_from_url
 from .db import Store
 from .tracker import Tracker
+from .version import __version__
 
 IDLE_CHOICES = [["30 sec", 30], ["1 min", 60], ["2 min", 120], ["5 min", 300], ["10 min", 600]]
 MAX_ROWS = 50
@@ -40,7 +42,8 @@ def day_label(day: str, today: str) -> str:
 class Api:
     def __init__(self, store: Store, tracker: Tracker, db_path: str,
                  today: Callable[[], str], icon_for: Callable[[str | None], str],
-                 get_autostart: Callable[[], bool], set_autostart: Callable[[bool], None]) -> None:
+                 get_autostart: Callable[[], bool], set_autostart: Callable[[bool], None],
+                 updates=updater, on_quit: Callable[[], None] | None = None) -> None:
         self._store = store
         self._tracker = tracker
         self._db_path = db_path
@@ -48,6 +51,9 @@ class Api:
         self._icon_for = icon_for
         self._get_autostart = get_autostart
         self._set_autostart = set_autostart
+        self._updates = updates          # module/object with check() and apply(info)
+        self._on_quit = on_quit or (lambda: None)
+        self._update_info: dict | None = None
 
     # ---- helpers -----------------------------------------------------------
     def _totals(self, kind: str, day_from: str, day_to: str) -> list[tuple[str, float]]:
@@ -161,3 +167,41 @@ class Api:
         self._store.set_setting("idle_seconds", str(int(seconds)))
         self._tracker.reload_settings()
         return self.settings()
+
+    # ---- about / updates ----------------------------------------------------
+    def about(self) -> dict:
+        """{version, mode, auto_check, latest, available, can_apply, error}. No network."""
+        latest = self._store.get_setting("update_latest", "") or None
+        info = self._update_info or {}
+        return {
+            "version": __version__,
+            "mode": paths.mode(),
+            "auto_check": (self._store.get_setting("auto_update_check", "1") or "1") == "1",
+            "latest": latest,
+            "available": bool(latest and updater.is_newer(latest)),
+            "can_apply": bool(info.get("can_apply")),
+            "error": info.get("error"),
+        }
+
+    def set_auto_update(self, enabled: bool) -> dict:
+        self._store.set_setting("auto_update_check", "1" if enabled else "0")
+        return self.about()
+
+    def check_update(self) -> dict:
+        info = self._updates.check()
+        self._update_info = info
+        if info.get("latest"):
+            self._store.set_setting("update_latest", info["latest"])
+        return self.about()
+
+    def apply_update(self) -> dict:
+        """Download and start the update, then quit Screentime. {error: str|None}."""
+        info = self._update_info
+        if not info or not info.get("can_apply"):
+            info = self._updates.check()
+            self._update_info = info
+        err = self._updates.apply(info)
+        if err:
+            return {"error": err}
+        self._on_quit()
+        return {"error": None}

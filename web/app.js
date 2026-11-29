@@ -24,6 +24,9 @@
     day: { date: null, data: null },
     week: { end: null, data: null },
     settings: null,
+    about: null,
+    updateMsg: '',
+    updating: false,
     expanded: { day: false, week: false },
     weekAnimated: false,
     lastView: null,
@@ -401,7 +404,62 @@
         addRow('site', 'example.com') +
       '</div>' +
       '<div class="s-foot">Includes subdomains. Excluded sites don\'t count toward browser time either.</div>' +
+      aboutHTML(state.about) +
       '<div class="db-path">Data: ' + esc(settings.db_path) + '</div>';
+  }
+  function aboutHTML(about) {
+    if (!about) return '';
+    const modes = { installed: '', portable: ' (portable)', source: ' (source)' };
+    let action;
+    if (state.updating) action = '<span class="s-label">Updating…</span>';
+    else if (about.available && about.mode !== 'source') {
+      action = '<button class="add-btn update-btn" type="button" data-update="apply">Update to ' +
+        esc(about.latest) + '</button>';
+    } else {
+      action = '<button class="add-btn update-btn" type="button" data-update="check">Check for Updates</button>';
+    }
+    let foot = state.updateMsg;
+    if (!foot && about.available && about.mode === 'source') foot = 'Version ' + about.latest + ' is out. Update with git pull.';
+    return '<div class="s-head">About</div>' +
+      '<div class="s-card">' +
+        '<div class="s-row"><span class="s-label">Version</span><span class="s-dim">' +
+          esc(about.version + (modes[about.mode] || '')) + '</span></div>' +
+        '<div class="s-row"><span class="s-label">Check for Updates Automatically</span>' + switchHTML('auto_update', !!about.auto_check) + '</div>' +
+        '<div class="s-row">' + action + '</div>' +
+      '</div>' +
+      (foot ? '<div class="s-foot">' + esc(foot) + '</div>' : '');
+  }
+  async function updateAction(kind) {
+    const bridge = api();
+    if (!bridge || state.updating) return;
+    if (kind === 'check') {
+      state.updateMsg = 'Checking…';
+      renderSettings();
+      try {
+        state.about = await bridge.check_update();
+        if (state.about.error) state.updateMsg = 'Could not check for updates. Are you online?';
+        else if (state.about.available) state.updateMsg = '';
+        else state.updateMsg = 'Screentime is up to date.';
+      } catch (err) {
+        state.updateMsg = 'Could not check for updates.';
+      }
+      renderSettings();
+      return;
+    }
+    state.updating = true;
+    state.updateMsg = 'Downloading the update. Screentime will restart by itself.';
+    renderSettings();
+    try {
+      const res = await bridge.apply_update();
+      if (res && res.error) {
+        state.updating = false;
+        state.updateMsg = res.error;
+      }
+    } catch (err) {
+      state.updating = false;
+      state.updateMsg = 'The update failed.';
+    }
+    renderSettings();
   }
   function renderSettings() {
     $settingsBody.innerHTML = state.settings ? settingsHTML(state.settings) : '';
@@ -417,7 +475,9 @@
     const bridge = api();
     if (!bridge) return;
     try {
-      state.settings = await bridge.settings();
+      const both = await Promise.all([bridge.settings(), bridge.about()]);
+      state.settings = both[0];
+      state.about = both[1];
       renderSettings();
     } catch (err) {
       // Leave the last shown settings in place.
@@ -512,6 +572,11 @@
       const setting = toggle.dataset.switch;
       const on = toggle.classList.contains('on');
       try {
+        if (setting === 'auto_update') {
+          state.about = await bridge.set_auto_update(!on);
+          renderSettings();
+          return;
+        }
         state.settings = setting === 'paused'
           ? await bridge.set_paused(!on)
           : await bridge.set_autostart(!on);
@@ -519,6 +584,11 @@
       } catch (err) {
         // Leave the switch as it was.
       }
+      return;
+    }
+    const upd = event.target.closest('[data-update]');
+    if (upd) {
+      await updateAction(upd.dataset.update);
       return;
     }
     const add = event.target.closest('[data-add]');

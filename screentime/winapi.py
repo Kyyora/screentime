@@ -4,6 +4,7 @@ from __future__ import annotations
 import ctypes
 import os
 import re
+import subprocess
 import sys
 import winreg
 from ctypes import wintypes
@@ -290,20 +291,20 @@ _RUN_NAME = "Screentime"
 
 
 def _launch_command() -> str:
-    pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
-    if getattr(sys, "frozen", False):
-        return f'"{sys.executable}" --minimized'
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return f'"{pyw}" "{os.path.join(root, "Screentime.pyw")}" --minimized'
+    from .paths import launch_args
+    return subprocess.list2cmdline(launch_args("--minimized"))
 
 
 def get_autostart() -> bool:
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as k:
-            winreg.QueryValueEx(k, _RUN_NAME)
-            return True
+            value, _ = winreg.QueryValueEx(k, _RUN_NAME)
     except OSError:
         return False
+    # Only "on" when the entry starts this copy (a portable and an installed copy may coexist).
+    def norm(s: str) -> str:
+        return " ".join(str(s).replace('"', "").lower().split())
+    return norm(value) == norm(_launch_command())
 
 
 def set_autostart(enabled: bool) -> None:

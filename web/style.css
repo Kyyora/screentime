@@ -945,6 +945,16 @@ textarea {
   cursor: default;
 }
 
+.s-dim {
+  flex: none;
+  color: var(--label2);
+}
+
+.update-btn {
+  flex: 1;
+  text-align: left;
+}
+
 .add-btn:disabled {
   color: var(--label3);
 }

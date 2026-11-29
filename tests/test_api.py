@@ -80,3 +80,31 @@ def test_settings_roundtrip():
 
 def test_day_label():
     assert day_label("2026-11-06", "2026-11-21") == "Fri, Nov 6"
+
+
+class FakeUpdates:
+    def __init__(self):
+        self.applied = None
+
+    def check(self):
+        return {"latest": "9.0.0", "available": True, "can_apply": True, "error": None}
+
+    def apply(self, info):
+        self.applied = info
+        return ""
+
+
+def test_update_check_and_apply():
+    s = Store(":memory:")
+    quits = []
+    fake = FakeUpdates()
+    api = Api(s, FakeTracker(), ":memory:", today=lambda: "2026-11-21", icon_for=lambda p: "",
+              get_autostart=lambda: False, set_autostart=lambda v: None,
+              updates=fake, on_quit=lambda: quits.append(1))
+    a = api.about()
+    assert a["latest"] is None and not a["available"] and a["auto_check"]
+    a = api.check_update()
+    assert a["latest"] == "9.0.0" and a["available"] and a["can_apply"]
+    assert api.set_auto_update(False)["auto_check"] is False
+    assert api.apply_update() == {"error": None}
+    assert fake.applied["latest"] == "9.0.0" and quits == [1]
